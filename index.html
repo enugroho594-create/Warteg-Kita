@@ -125,7 +125,7 @@
     // ISI KREDENSIAL SUPABASE ANDA DI BAWAH INI (Dari Supabase Project Settings -> API)
     // =========================================================================
     const SUPABASE_URL = "https://jbwybmwgzeqqwatvauif.supabase.co";
-    const SUPABASE_ANON_KEY = "sb_publishable_vjvmIajoiZ50uNj3uX32Ew_orfoVLMR";
+    const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Impid3libXdnemVxcXdhdHZhdWlmIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTYyOTA3NjcsImV4cCI6MjExMTg2Njc2N30.p-Xz3G2SMMENZPXDPeFEIwTR7YAZDlYRZzuOary-etk";
 
     const isConfigured = !SUPABASE_URL.includes("ISI-PROJECT-ID");
     const db = isConfigured ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY) : null;
