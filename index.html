@@ -1,0 +1,332 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>WartegKita — Kasir Digital v1.0-uji</title>
+  <link rel="manifest" href="manifest.json" />
+  <meta name="theme-color" content="#059669" />
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <style>
+    :root { --primary: #059669; --dark: #064e3b; --bg: #f1f5f9; --card: #ffffff; --text: #0f172a; }
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+    body { margin: 0; background: var(--bg); color: var(--text); padding-bottom: 40px; }
+    header { background: var(--primary); color: white; padding: 14px 18px; position: sticky; top: 0; z-index: 10; box-shadow: 0 2px 6px rgba(0,0,0,0.12); }
+    header h1 { margin: 0; font-size: 1.15rem; }
+    header small { opacity: 0.9; font-size: 0.78rem; }
+    .tabs { display: flex; background: #e2e8f0; padding: 4px; gap: 4px; }
+    .tab { flex: 1; padding: 10px; border: none; background: transparent; font-weight: 600; border-radius: 6px; cursor: pointer; }
+    .tab.active { background: white; color: var(--primary); box-shadow: 0 1px 3px rgba(0,0,0,0.1); }
+    .container { max-width: 720px; margin: 14px auto; padding: 0 12px; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+    .menu-card { background: var(--card); border: 1px solid #cbd5e1; border-radius: 10px; padding: 12px; cursor: pointer; transition: 0.15s; }
+    .menu-card:active { transform: scale(0.97); border-color: var(--primary); }
+    .menu-card .cat { font-size: 0.7rem; color: #64748b; text-transform: uppercase; }
+    .menu-card .name { font-weight: 700; margin: 4px 0; font-size: 0.92rem; }
+    .menu-card .price { color: var(--primary); font-weight: 700; font-size: 0.88rem; }
+    .panel { background: var(--card); border-radius: 12px; padding: 14px; margin-top: 14px; border: 1px solid #cbd5e1; }
+    .cart-row { display: flex; justify-content: space-between; align-items: center; padding: 6px 0; border-bottom: 1px solid #f1f5f9; }
+    .qty-btn { width: 28px; height: 28px; border-radius: 6px; border: 1px solid #cbd5e1; background: #f8fafc; font-weight: bold; cursor: pointer; }
+    input, select { width: 100%; padding: 10px; border-radius: 8px; border: 1px solid #cbd5e1; margin-top: 4px; font-size: 1rem; }
+    .btn-primary { width: 100%; padding: 12px; background: var(--primary); color: white; border: none; border-radius: 8px; font-weight: 700; font-size: 1rem; margin-top: 12px; cursor: pointer; }
+    .btn-primary:disabled { background: #94a3b8; cursor: not-allowed; }
+    .quick-cash { display: flex; gap: 6px; margin-top: 8px; flex-wrap: wrap; }
+    .quick-cash button { padding: 6px 10px; border-radius: 6px; border: 1px solid #cbd5e1; background: #f8fafc; cursor: pointer; font-weight: 600; }
+    .badge { display: inline-block; padding: 2px 8px; border-radius: 99px; font-size: 0.72rem; font-weight: 700; background: #d1fae5; color: #065f46; }
+    .hidden { display: none; }
+    .toast { position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%); background: #0f172a; color: white; padding: 10px 18px; border-radius: 8px; font-size: 0.9rem; z-index: 99; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>WartegKita <span class="badge" id="modeBadge">Cloud Ready</span></h1>
+    <small>Warteg Citra Baru — Mas Ali (Versi Uji v1.0-uji)</small>
+  </header>
+
+  <div class="tabs">
+    <button class="tab active" onclick="switchTab('kasir', this)">Kasir</button>
+    <button class="tab" onclick="switchTab('rekap', this)">Rekap Hari Ini</button>
+    <button class="tab" onclick="switchTab('menu', this)">Kelola Menu</button>
+  </div>
+
+  <div class="container">
+    <!-- TAB KASIR -->
+    <section id="tab-kasir">
+      <div class="grid" id="menuGrid"></div>
+
+      <div class="panel">
+        <h3 style="margin-top:0">Keranjang Pesanan</h3>
+        <div id="cartList"><small style="color:#64748b">Belum ada menu dipilih.</small></div>
+        <hr style="border:none;border-top:1px solid #e2e8f0;margin:12px 0">
+        <div style="display:flex;justify-content:space-between;font-size:1.1rem;font-weight:800">
+          <span>Total Belanja:</span>
+          <span id="totalText">Rp 0</span>
+        </div>
+        <div style="margin-top:10px">
+          <label style="font-size:0.85rem;font-weight:600">Uang Bayar Pelanggan (Rp)</label>
+          <input type="number" id="payInput" min="0" placeholder="Contoh: 20000" oninput="calcChange()" />
+          <div class="quick-cash">
+            <button type="button" onclick="setExactCash()">Uang Pas</button>
+            <button type="button" onclick="setCash(10000)">10.000</button>
+            <button type="button" onclick="setCash(20000)">20.000</button>
+            <button type="button" onclick="setCash(50000)">50.000</button>
+          </div>
+        </div>
+        <div style="display:flex;justify-content:space-between;margin-top:10px;font-weight:700;color:#0284c7">
+          <span>Kembalian:</span>
+          <span id="changeText">Rp 0</span>
+        </div>
+        <button class="btn-primary" id="saveBtn" onclick="saveTransaction()" disabled>SIMPAN TRANSAKSI</button>
+      </div>
+    </section>
+
+    <!-- TAB REKAP -->
+    <section id="tab-rekap" class="hidden">
+      <div class="panel">
+        <h3 style="margin-top:0">Ringkasan Penjualan Hari Ini</h3>
+        <div style="display:flex;justify-content:space-between;margin-bottom:8px">
+          <span>Total Transaksi:</span><strong id="rekapCount">0 nota</strong>
+        </div>
+        <div style="display:flex;justify-content:space-between;font-size:1.15rem;color:var(--primary)">
+          <span>Total Omzet:</span><strong id="rekapOmzet">Rp 0</strong>
+        </div>
+      </div>
+      <div class="panel">
+        <h3 style="margin-top:0">Riwayat Transaksi Terbaru</h3>
+        <div id="trxHistory"></div>
+      </div>
+    </section>
+
+    <!-- TAB KELOLA MENU -->
+    <section id="tab-menu" class="hidden">
+      <div class="panel">
+        <h3 style="margin-top:0">Tambah Menu Baru</h3>
+        <label style="font-size:0.85rem;font-weight:600">Nama Menu</label>
+        <input type="text" id="newMenuName" placeholder="Contoh: Bandeng Presto" />
+        <label style="font-size:0.85rem;font-weight:600;margin-top:8px;display:block">Kategori</label>
+        <select id="newMenuCat">
+          <option value="Lauk">Lauk</option>
+          <option value="Nasi">Nasi</option>
+          <option value="Sayur">Sayur</option>
+          <option value="Minuman">Minuman</option>
+          <option value="Pelengkap">Pelengkap</option>
+        </select>
+        <label style="font-size:0.85rem;font-weight:600;margin-top:8px;display:block">Harga (Rp)</label>
+        <input type="number" id="newMenuPrice" min="500" placeholder="Contoh: 8000" />
+        <button class="btn-primary" onclick="addMenu()">TAMBAH KE DAFTAR MENU</button>
+      </div>
+    </section>
+  </div>
+
+  <div id="toast" class="toast hidden"></div>
+
+  <script>
+    // =========================================================================
+    // ISI KREDENSIAL SUPABASE ANDA DI BAWAH INI (Dari Supabase Project Settings -> API)
+    // =========================================================================
+    const SUPABASE_URL = "https://jbwybmwgzeqqwatvauif.supabase.co";
+    const SUPABASE_ANON_KEY = "sb_publishable_vjvmIajoiZ50uNj3uX32Ew_orfoVLMR";
+
+    const isConfigured = !SUPABASE_URL.includes("ISI-PROJECT-ID");
+    const db = isConfigured ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY) : null;
+
+    if (!isConfigured) {
+      document.getElementById("modeBadge").textContent = "Mode Demo Lokal";
+    }
+
+    let menus = [
+      { id: 1, nama_menu: "Nasi Putih", kategori: "Nasi", harga: 4000 },
+      { id: 2, nama_menu: "Ayam Goreng Lengkuas", kategori: "Lauk", harga: 8000 },
+      { id: 3, nama_menu: "Ayam Bakar", kategori: "Lauk", harga: 9000 },
+      { id: 4, nama_menu: "Telur Balado", kategori: "Lauk", harga: 4000 },
+      { id: 5, nama_menu: "Ikan Lele Goreng", kategori: "Lauk", harga: 7000 },
+      { id: 6, nama_menu: "Tempe Orek Manis", kategori: "Lauk", harga: 3000 },
+      { id: 7, nama_menu: "Sayur Asem", kategori: "Sayur", harga: 3000 },
+      { id: 8, nama_menu: "Es Teh Manis", kategori: "Minuman", harga: 3000 }
+    ];
+    let cart = [];
+    let transactions = [];
+    let isSubmitting = false;
+
+    const rupiah = (n) => "Rp " + Number(n || 0).toLocaleString("id-ID");
+
+    function showToast(msg) {
+      const t = document.getElementById("toast");
+      t.textContent = msg;
+      t.classList.remove("hidden");
+      setTimeout(() => t.classList.add("hidden"), 2600);
+    }
+
+    async function loadMenus() {
+      if (db) {
+        const { data, error } = await db.from("menu_warteg").select("*").eq("tersedia", true).order("id");
+        if (!error && data && data.length) menus = data;
+      }
+      const grid = document.getElementById("menuGrid");
+      grid.innerHTML = menus.map(m => `
+        <div class="menu-card" onclick="addToCart(${m.id})">
+          <div class="cat">${m.kategori}</div>
+          <div class="name">${m.nama_menu}</div>
+          <div class="price">${rupiah(m.harga)}</div>
+        </div>
+      `).join("");
+    }
+
+    function addToCart(id) {
+      const item = menus.find(m => m.id === id);
+      if (!item) return;
+      const existing = cart.find(c => c.id === id);
+      if (existing) existing.qty += 1;
+      else cart.push({ ...item, qty: 1 });
+      renderCart();
+    }
+
+    function changeQty(id, delta) {
+      const idx = cart.findIndex(c => c.id === id);
+      if (idx === -1) return;
+      cart[idx].qty += delta;
+      if (cart[idx].qty <= 0) cart.splice(idx, 1);
+      renderCart();
+    }
+
+    function getTotal() {
+      return cart.reduce((sum, item) => sum + item.harga * item.qty, 0);
+    }
+
+    function renderCart() {
+      const list = document.getElementById("cartList");
+      if (cart.length === 0) {
+        list.innerHTML = `<small style="color:#64748b">Belum ada menu dipilih.</small>`;
+      } else {
+        list.innerHTML = cart.map(c => `
+          <div class="cart-row">
+            <div>
+              <strong>${c.nama_menu}</strong><br>
+              <small>${rupiah(c.harga)} x ${c.qty}</small>
+            </div>
+            <div style="display:flex;align-items:center;gap:6px">
+              <button class="qty-btn" onclick="changeQty(${c.id}, -1)">-</button>
+              <span>${c.qty}</span>
+              <button class="qty-btn" onclick="changeQty(${c.id}, 1)">+</button>
+            </div>
+          </div>
+        `).join("");
+      }
+      document.getElementById("totalText").textContent = rupiah(getTotal());
+      calcChange();
+    }
+
+    function setCash(val) {
+      document.getElementById("payInput").value = val;
+      calcChange();
+    }
+
+    function setExactCash() {
+      setCash(getTotal());
+    }
+
+    function calcChange() {
+      const total = getTotal();
+      const pay = Number(document.getElementById("payInput").value || 0);
+      const change = pay - total;
+      document.getElementById("changeText").textContent = change >= 0 ? rupiah(change) : "Uang kurang";
+      document.getElementById("saveBtn").disabled = (cart.length === 0 || pay < total || isSubmitting);
+    }
+
+    async function saveTransaction() {
+      const total = getTotal();
+      const pay = Number(document.getElementById("payInput").value || 0);
+      if (cart.length === 0 || pay < total || isSubmitting) return;
+
+      isSubmitting = true;
+      calcChange();
+
+      const kode = "TRX-" + String(Date.now()).slice(-5);
+      const ringkasan = cart.map(c => `${c.nama_menu} (${c.qty})`).join(", ");
+      const payload = {
+        kode_trx: kode,
+        ringkasan_item: ringkasan,
+        total_harga: total,
+        uang_bayar: pay,
+        kembalian: pay - total
+      };
+
+      try {
+        if (db) {
+          const { error } = await db.from("transaksi").insert([payload]);
+          if (error) throw error;
+        }
+        transactions.unshift({ ...payload, created_at: new Date().toISOString() });
+        cart = [];
+        document.getElementById("payInput").value = "";
+        renderCart();
+        showToast("Transaksi " + kode + " tersimpan!");
+      } catch (err) {
+        showToast("Gagal simpan ke cloud. Periksa koneksi internet.");
+      } finally {
+        isSubmitting = false;
+        calcChange();
+      }
+    }
+
+    async function loadRekap() {
+      if (db) {
+        const { data, error } = await db.from("transaksi").select("*").order("id", { ascending: false }).limit(50);
+        if (!error && data) transactions = data;
+      }
+      const todayWIB = new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Jakarta" });
+      const todayTrx = transactions.filter(t => {
+        const d = new Date(t.created_at).toLocaleDateString("en-CA", { timeZone: "Asia/Jakarta" });
+        return d === todayWIB;
+      });
+      const omzet = todayTrx.reduce((s, t) => s + Number(t.total_harga || 0), 0);
+      document.getElementById("rekapCount").textContent = todayTrx.length + " nota";
+      document.getElementById("rekapOmzet").textContent = rupiah(omzet);
+
+      const hist = document.getElementById("trxHistory");
+      hist.innerHTML = todayTrx.length === 0
+        ? `<small style="color:#64748b">Belum ada transaksi hari ini.</small>`
+        : todayTrx.map(t => `
+          <div style="padding:8px 0;border-bottom:1px solid #f1f5f9">
+            <div style="display:flex;justify-content:space-between">
+              <strong>${t.kode_trx}</strong>
+              <strong style="color:var(--primary)">${rupiah(t.total_harga)}</strong>
+            </div>
+            <small style="color:#475569">${t.ringkasan_item}</small>
+          </div>
+        `).join("");
+    }
+
+    async function addMenu() {
+      const nama = document.getElementById("newMenuName").value.trim();
+      const kategori = document.getElementById("newMenuCat").value;
+      const harga = Number(document.getElementById("newMenuPrice").value || 0);
+      if (!nama || harga <= 0) {
+        showToast("Isi nama menu dan harga yang valid.");
+        return;
+      }
+      if (db) {
+        const { error } = await db.from("menu_warteg").insert([{ nama_menu: nama, kategori, harga }]);
+        if (error) { showToast("Gagal menambah menu ke Supabase."); return; }
+      } else {
+        menus.push({ id: Date.now(), nama_menu: nama, kategori, harga });
+      }
+      document.getElementById("newMenuName").value = "";
+      document.getElementById("newMenuPrice").value = "";
+      await loadMenus();
+      showToast("Menu '" + nama + "' ditambahkan!");
+    }
+
+    function switchTab(name, el) {
+      document.querySelectorAll(".tab").forEach(t => t.classList.remove("active"));
+      el.classList.add("active");
+      ["kasir", "rekap", "menu"].forEach(id => {
+        document.getElementById("tab-" + id).classList.toggle("hidden", id !== name);
+      });
+      if (name === "rekap") loadRekap();
+    }
+
+    loadMenus();
+  </script>
+</body>
+</html>
